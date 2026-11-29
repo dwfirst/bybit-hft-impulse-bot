@@ -1,4 +1,4 @@
-# ⚡ ImpulseCatcher V5
+﻿# ⚡ ImpulseCatcher V5
 
 > Research prototype of a semi-automated HFT terminal for scalping Bybit perpetual futures. Catches the first micro-rebound after a liquidation cascade.
 
@@ -264,7 +264,7 @@ These are documented on purpose. A serious trading tool is defined by what it ho
 
 Pull requests are welcome. For bugs, open an issue with logs from `bot_debug.log` (**redact secrets first**).
 
-Before submitting a PR: `ruff check . && black .`
+Before submitting a PR: `pytest -v && ruff check . && black .`
 
 ---
 

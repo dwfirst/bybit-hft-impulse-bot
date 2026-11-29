@@ -1,4 +1,4 @@
-import collections
+﻿import collections
 import time
 
 
@@ -15,6 +15,7 @@ class HFTProcessor:
         self.peak_prices = {coin: 0.0 for coin in self.monitored_coins}
         self.trigger_directions = {coin: None for coin in self.monitored_coins}
         self.average_2h_volume = 1000.0
+        self.coin_avg_sec_volume = {coin: 50.0 for coin in self.monitored_coins}
 
     def get_latest_price(self, coin: str) -> float | None:
         return self.latest_prices.get(coin)
