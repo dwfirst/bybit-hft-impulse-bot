@@ -3,3 +3,5 @@ pybit==5.17.0
 PyQt6==6.11.0
 qasync==0.28.0
 websockets==17.0.1
+
+pytest>=8.0.0

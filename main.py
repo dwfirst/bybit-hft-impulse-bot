@@ -46,7 +46,7 @@ class ImpulseCatcherOrchestrator:
         self.client_init = BybitClientInitializer(self.config, time_sync=self.time_sync)
         self.order_manager = TwinOrderExecutor(self.config, self.client_init, self._log)
         self.risk_guard = RiskGuard(self.config, self._log)
-        self.position_tracker = PositionTracker(self.config, self.order_manager, self._log)
+        self.position_tracker = PositionTracker(self.config, self.order_manager, self.risk_guard, self._log)
         self.popup = PopupSignalTrigger(self.config)
         self.ws_connector = WebSocketConnector(self.config, self.hft_processor, self._log)
 
