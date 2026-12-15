@@ -50,9 +50,9 @@ The bot does **not** try to predict trends. It exploits a specific microstructur
 Impulse ➡️ Exhaustion ➡️ Liquidation cascade ➡️ V-shaped rebound
 ```
 
-It consumes tick-by-tick `publicTrade` events, detects momentum acceleration, and enters on the first pullback from the peak. Exit is driven by an instability model: as soon as price retraces from the local peak of unrealized profit by a defined amount, the position is closed.
+It consumes tick-by-tick `publicTrade` and liquidation events, detects momentum acceleration confirmed by a liquidation cascade, and enters on the first pullback from the peak. Derived 1m candles power the anti-FOMO filter and ATR; the signal itself remains tick-driven.
 
-**No candle-close logic — raw ticks only.**
+**Tick-driven signals with 1m candle context for filtering and volatility.**
 
 ---
 
@@ -61,11 +61,15 @@ It consumes tick-by-tick `publicTrade` events, detects momentum acceleration, an
 - **Async engine** — asyncio + `pybit` V5 + `qasync` + PyQt6.
 - **Tick-based momentum detection** with explicit **UP / DOWN** direction.
 - **Direction-aware orders** — Long or Short based on signal direction.
-- **Twin entry** — Market scout (40%) + Limit add (60%) with a **server-side SL** attached to the position.
+- **Twin entry** — Market scout (40%) + a 60% Limit add with up to three bounded price amendments, plus a **server-side SL**.
 - **RiskGuard** — daily max loss, max consecutive losses, automatic day rollover.
 - **PnL reporting** — every closed position reports realized PnL back to RiskGuard.
 - **Real avgPrice** — read from the exchange after entry, used by the tracker for accurate trailing.
-- **Trailing exit** — driven by instability rollback (percentage-based; ATR-normalization planned).
+- **Trailing exit** — rollback distance is normalized to the rolling 14-period 1m ATR, with the percentage setting as a pre-ATR fallback.
+- **Dynamic 2h volume baseline** — per-symbol rolling trade volume, optionally warmed from 120 one-minute REST klines at startup.
+- **Liquidation-confirmed impulses** — Bybit V5 `allLiquidation.<symbol>` cascade direction and notional must confirm momentum before triggering.
+- **14-period 1m ATR** — built from completed trade-derived candles and used to scale server stop-loss distance and trailing rollback.
+- **Anti-FOMO candle filter** — blocks entries after the configured run of consecutive 1m candles in the impulse direction.
 - **Kill Switch (F12)** — cancels all orders and closes all positions.
 - **RiskGuard persistence** — atomic JSON state file survives restarts; day-rollover safe.
 - **REST throttling** — global `RateLimiter` in `client_init` (default 120 ms).
@@ -83,12 +87,9 @@ It consumes tick-by-tick `publicTrade` events, detects momentum acceleration, an
 
 ## 🚧 What's NOT implemented yet
 
-- `liquidation` stream subscription — currently only `publicTrade`.
-- Anti-FOMO filter (`slider_5_trend_exhaustion_limit_1m_candles`) — present in config, not enforced.
-- ATR-based dynamic stop — currently fixed 1.5% in `order_manager`.
-- ATR-normalized trailing exit — currently percentage-based.
-- True **Chase Limit** re-posting — currently Market scout + static Limit add.
 - Space / Escape hotkeys and a modal popup — `F12` works only when the window has focus.
+- ATR requires 14 completed 1m candles to warm up; the stop falls back to 1.5% until then.
+- A live 48h Bybit Testnet run and published PnL remain outstanding.
 
 ---
 
@@ -117,15 +118,15 @@ ImpulseCatcherV5/
 │
 ├── engine/
 │   ├── time_sync.py            # NTP sync + recvWindow (partially wired)
-│   ├── ws_connector.py         # WebSocket publicTrade (liquidation — planned)
-│   ├── hft_processor.py        # Momentum detection, direction, peak tracking
+│   ├── ws_connector.py         # WebSocket publicTrade + allLiquidation
+│   ├── hft_processor.py        # Rolling volume, confirmed momentum, anti-FOMO
 │   ├── risk_guard.py           # Daily loss limit, consecutive losses
-│   └── market_analyzer.py      # Daily/weekly context (placeholder)
+│   └── market_analyzer.py      # Derived 1m candles, ATR, trend exhaustion
 │
 ├── trading/
 │   ├── client_init.py          # pybit V5 HTTP session
-│   ├── order_manager.py        # Twin order + server-side SL, real avgPrice
-│   └── position_tracker.py     # Trailing exit, PnL reporting to RiskGuard
+│   ├── order_manager.py        # Twin order, ATR stop, bounded limit chase
+│   └── position_tracker.py     # ATR-normalized trailing, RiskGuard PnL
 │
 └── ui/
     ├── interface.py            # PyQt6 sliders + Kill Switch
@@ -136,8 +137,8 @@ ImpulseCatcherV5/
 
 1. `main.py` calls `time_sync.sync_with_bybit()`.
 2. Launches `interface.py` on the main thread via `qasync`.
-3. Background: `ws_connector` subscribes to `publicTrade` for all monitored symbols.
-4. `hft_processor.process_new_tick()` detects momentum and returns `TRIGGERED` / `ENTRY` events with a `direction`.
+3. Background: `ws_connector` subscribes to `publicTrade` and `allLiquidation` for all monitored symbols; REST klines optionally seed the 2h volume baseline.
+4. `hft_processor` confirms momentum with a direction-matched liquidation cascade, then returns `TRIGGERED` / `ENTRY` events with a `direction` and current ATR.
 5. On `ENTRY`, `main.py` checks `RiskGuard.can_trade()`, then calls `order_manager.execute_twin_entry(coin, price, direction)`.
 6. On success, `position_tracker.track_position_loop()` manages the position: trailing activation → rollback exit → PnL report to RiskGuard.
 
@@ -205,8 +206,9 @@ python main.py
 On startup the bot:
 
 1. Syncs time with Bybit.
-2. Opens a WebSocket subscription to `publicTrade`.
-3. Displays the PyQt6 terminal with sliders.
+2. Warms the rolling volume baseline from REST klines when API access is configured.
+3. Opens WebSocket subscriptions to `publicTrade` and `allLiquidation`.
+4. Displays the PyQt6 terminal with sliders.
 
 **Hotkeys:**
 - `F12` — **KILL SWITCH** (works when the terminal window has focus).
@@ -221,10 +223,11 @@ On startup the bot:
 - [x] RiskGuard with PnL reporting
 - [x] Real `avgPrice` from exchange after entry
 - [x] Kill Switch (F12)
-- [ ] `liquidation` stream subscription
-- [ ] Anti-FOMO filter (1m candle counter)
-- [ ] ATR-based stop and trailing exit
-- [ ] True Chase Limit re-posting
+- [x] `allLiquidation` stream subscription and liquidation-confirmed momentum
+- [x] Rolling per-symbol 2h volume baseline with optional REST kline warmup
+- [x] Anti-FOMO filter (consecutive 1m candle counter)
+- [x] 14-period 1m ATR stop and normalized trailing exit
+- [x] Bounded Chase Limit amendments for the limit leg
 - [x] API throttle + rate-limit backoff
 - [x] Instruments-info rounding for Price/Qty (P5)
 - [ ] Space / Escape hotkeys + modal popup
@@ -252,11 +255,10 @@ On startup the bot:
 These are documented on purpose. A serious trading tool is defined by what it honestly admits it does not yet do.
 
 1. **No live PnL is published.** All thresholds are design targets.
-2. **`liquidation` stream is not connected.** Panic detection is currently volume-spike based on `publicTrade` only.
-3. **ATR is not computed.** The hard stop is a fixed 1.5%.
-4. **Chase Limit is partial.** It is a static Limit add, not a re-posting chase.
-5. **Kill Switch is client-side only.** No server-side dead-man's switch.
-6. **`average_2h_volume` in `hft_processor` is hardcoded** — the volume-climax filter is not fully active.
+2. **ATR warmup is candle-dependent.** Until 14 completed 1m candles exist, the server stop falls back to 1.5% and trailing uses the configured percentage fallback.
+3. **Chase Limit is bounded.** The limit remainder is amended at most three times over a short timeout and then cancelled; it is not an indefinite repricing strategy.
+4. **Kill Switch is client-side only.** No server-side dead-man's switch.
+5. **Volume warmup is optional.** Without REST access the rolling baseline starts from live trades and builds over time.
 
 ---
 

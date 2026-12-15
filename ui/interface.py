@@ -42,8 +42,8 @@ SLIDER_LABELS = {
     },
     "slider_9_instability_rollback_exit_pct": {
         "name": "Rollback Exit", 
-        "desc": "Rollback threshold from peak profit.",
-        "min": 1, "max": 20, "div": 10.0, "unit": "%"
+        "desc": "ATR multiple; percentage fallback until ATR is warmed up.",
+        "min": 1, "max": 20, "div": 10.0, "unit": "x ATR"
     },
 }
 

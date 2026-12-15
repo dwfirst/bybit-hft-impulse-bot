@@ -32,9 +32,16 @@ class WebSocketConnector:
                     ping_interval=self.ping_interval,
                     ping_timeout=self.ping_timeout,
                 ) as ws:
-                    topics = [f"publicTrade.{coin}USDT" for coin in self.monitored_coins]
+                    topics = [
+                        topic
+                        for coin in self.monitored_coins
+                        for topic in (
+                            f"publicTrade.{coin}USDT",
+                            f"allLiquidation.{coin}USDT",
+                        )
+                    ]
                     await ws.send(json.dumps({"op": "subscribe", "args": topics}))
-                    self.log(f"[WS] Subscribed: {', '.join(self.monitored_coins)}")
+                    self.log(f"[WS] Subscribed to trades and liquidations: {', '.join(self.monitored_coins)}")
 
                     while self.is_running:
                         message = await ws.recv()
@@ -44,15 +51,46 @@ class WebSocketConnector:
                             continue
 
                         raw_topic = str(data["topic"])
-                        coin = next((c for c in self.monitored_coins if c in raw_topic), None)
+                        topic_type, _, symbol = raw_topic.partition(".")
+                        coin = next(
+                            (
+                                monitored
+                                for monitored in self.monitored_coins
+                                if symbol == f"{monitored}USDT"
+                            ),
+                            None,
+                        )
                         if not coin:
                             continue
 
+                        if topic_type == "allLiquidation":
+                            for liquidation in data["data"]:
+                                try:
+                                    result = self.hft_processor.process_new_liquidation(
+                                        coin=coin,
+                                        side=liquidation["S"],
+                                        quantity=float(liquidation["v"]),
+                                        price=float(liquidation["p"]),
+                                        timestamp_ms=int(liquidation.get("T", 0)) or None,
+                                    )
+                                    if result:
+                                        await tick_callback(result)
+                                except (KeyError, TypeError, ValueError):
+                                    continue
+                            continue
+
+                        if topic_type != "publicTrade":
+                            continue
                         for trade in data["data"]:
                             try:
                                 price = float(trade["p"])
                                 volume = float(trade["v"])
-                                result = self.hft_processor.process_new_tick(coin, price, volume)
+                                result = self.hft_processor.process_new_tick(
+                                    coin,
+                                    price,
+                                    volume,
+                                    timestamp_ms=int(trade.get("T", 0)) or None,
+                                )
                                 await tick_callback(result)
                             except (KeyError, TypeError, ValueError):
                                 continue

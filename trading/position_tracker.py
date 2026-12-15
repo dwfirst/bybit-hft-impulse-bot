@@ -138,14 +138,22 @@ class PositionTracker:
                     )
 
                 if self.is_trailing_active:
+                    atr = hft_processor.get_atr(coin)
+                    rollback_distance = (
+                        atr * self.instability_rollback_pct
+                        if atr is not None and atr > 0
+                        else self.local_best_profit_price
+                        * self.instability_rollback_pct
+                        / 100.0
+                    )
                     if is_short:
-                        rollback_threshold = self.local_best_profit_price * (
-                            1 + self.instability_rollback_pct / 100.0
+                        rollback_threshold = (
+                            self.local_best_profit_price + rollback_distance
                         )
                         hit = current_price >= rollback_threshold
                     else:
-                        rollback_threshold = self.local_best_profit_price * (
-                            1 - self.instability_rollback_pct / 100.0
+                        rollback_threshold = (
+                            self.local_best_profit_price - rollback_distance
                         )
                         hit = current_price <= rollback_threshold
 
