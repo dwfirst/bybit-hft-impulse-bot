@@ -3,6 +3,8 @@ import math
 import time
 import uuid
 
+from pybit.exceptions import FailedRequestError, InvalidRequestError
+
 
 class TwinOrderExecutor:
     def __init__(self, config: dict, client_init, log_fn=print):
@@ -91,7 +93,11 @@ class TwinOrderExecutor:
     # ---------- Entry ----------
 
     async def execute_twin_entry(
-        self, coin: str, trigger_price: float, direction: str = "UP"
+        self,
+        coin: str,
+        trigger_price: float,
+        direction: str = "UP",
+        atr: float | None = None,
     ) -> dict:
         symbol = f"{coin}USDT"
 
@@ -119,14 +125,19 @@ class TwinOrderExecutor:
 
         async with lock:
             result = await self._execute_twin_entry_inner(
-                symbol, coin, trigger_price, direction
+                symbol, coin, trigger_price, direction, atr
             )
             if result.get("status") == "OPENED":
                 self._entry_cooldown[symbol] = time.time() + self.entry_cooldown_sec
             return result
 
     async def _execute_twin_entry_inner(
-        self, symbol: str, coin: str, trigger_price: float, direction: str = "UP"
+        self,
+        symbol: str,
+        coin: str,
+        trigger_price: float,
+        direction: str = "UP",
+        atr: float | None = None,
     ) -> dict:
         session = self.client_init.get_rest_session()
         is_short = direction == "UP"
@@ -150,16 +161,22 @@ class TwinOrderExecutor:
             qty_limit = step
 
         distance = self.twin_config["second_limit_distance_pct"] / 100.0
+        atr_multiplier = float(self.config["risk_management"]["atr_stop_multiplier"])
+        stop_distance = (
+            atr * atr_multiplier
+            if atr is not None and math.isfinite(atr) and atr > 0
+            else trigger_price * 0.015
+        )
         if is_short:
             ins_price = self._round_price(symbol, trigger_price * (1.0 + distance))
             entry_side = "Sell"
             exit_side = "Buy"
-            hard_stop = self._round_price(symbol, ins_price * 1.015)
+            hard_stop = self._round_price(symbol, ins_price + stop_distance)
         else:
             ins_price = self._round_price(symbol, trigger_price * (1.0 - distance))
             entry_side = "Buy"
             exit_side = "Sell"
-            hard_stop = self._round_price(symbol, ins_price * 0.985)
+            hard_stop = self._round_price(symbol, ins_price - stop_distance)
 
         market_link = self._make_order_link_id(coin, "MKT")
         limit_link = self._make_order_link_id(coin, "LMT")
@@ -256,12 +273,18 @@ class TwinOrderExecutor:
                                     f"[LIQ SAFETY] Liq {liq_price} <= SL {hard_stop}. "
                                     f"Closing {coin} to avoid liquidation."
                                 )
+                                await self._cancel_order(
+                                    session, symbol, limit_res["result"]["orderId"]
+                                )
                                 await self.close_market_position(symbol, direction)
                                 return {"status": "FAILED", "coin": coin, "error": "SL beyond liquidation"}
                             if not is_short and liq_price >= hard_stop:
                                 self.log(
                                     f"[LIQ SAFETY] Liq {liq_price} >= SL {hard_stop}. "
                                     f"Closing {coin} to avoid liquidation."
+                                )
+                                await self._cancel_order(
+                                    session, symbol, limit_res["result"]["orderId"]
                                 )
                                 await self.close_market_position(symbol, direction)
                                 return {"status": "FAILED", "coin": coin, "error": "SL beyond liquidation"}
@@ -284,6 +307,13 @@ class TwinOrderExecutor:
             except Exception as sl_err:
                 self.log(f"[API WARNING] Failed to set general TP/SL on position: {sl_err}")
 
+            await self._chase_limit_remainder(
+                session,
+                symbol,
+                limit_res["result"]["orderId"],
+                ins_price,
+            )
+
             return {
                 "status": "OPENED",
                 "coin": coin,
@@ -296,12 +326,120 @@ class TwinOrderExecutor:
                 "limit_order_link_id": limit_link,
                 "average_entry_price": real_entry_price,
                 "server_stop_loss": hard_stop,
+                "atr": atr,
                 "is_insurance_filled": False,
             }
-        except Exception as exc:
+        except (
+            FailedRequestError,
+            InvalidRequestError,
+            KeyError,
+            TypeError,
+            ValueError,
+            IndexError,
+            AttributeError,
+        ) as exc:
             self.log(f"[API ERROR] Critical order failure for {coin}: {exc}")
             return {"status": "FAILED", "coin": coin, "error": str(exc)}
 
+    async def _chase_limit_remainder(
+        self,
+        session,
+        symbol: str,
+        order_id: str,
+        initial_price: float,
+    ) -> None:
+        """Chase the remaining limit quantity in three bounded amendments."""
+        order_open = True
+        deadline = asyncio.get_running_loop().time() + 3.0
+        for amendment in range(1, 4):
+            remaining = deadline - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                break
+            await asyncio.sleep(min(0.25, remaining))
+            if asyncio.get_running_loop().time() >= deadline:
+                break
+            try:
+                orders = await self._rest(
+                    session.get_open_orders,
+                    category="linear",
+                    symbol=symbol,
+                    orderId=order_id,
+                )
+                open_orders = orders.get("result", {}).get("list", [])
+                if not any(order.get("orderId") == order_id for order in open_orders):
+                    order_open = False
+                    break
+
+                ticker = await self._rest(
+                    session.get_tickers,
+                    category="linear",
+                    symbol=symbol,
+                )
+                last_price = float(ticker["result"]["list"][0]["lastPrice"])
+                fraction = amendment / 3.0
+                chased_price = initial_price + (last_price - initial_price) * fraction
+                chased_price = self._round_price(symbol, chased_price)
+                await self._rest(
+                    session.amend_order,
+                    category="linear",
+                    symbol=symbol,
+                    orderId=order_id,
+                    price=str(chased_price),
+                )
+                self.log(
+                    f"[CHASE] {symbol} amendment {amendment}/3: price={chased_price}"
+                )
+            except (
+                FailedRequestError,
+                InvalidRequestError,
+                KeyError,
+                TypeError,
+                ValueError,
+                IndexError,
+                AttributeError,
+            ) as exc:
+                self.log(f"[CHASE WARNING] {symbol} amendment {amendment} failed: {exc}")
+                break
+
+        if order_open:
+            try:
+                await self._rest(
+                    session.cancel_order,
+                    category="linear",
+                    symbol=symbol,
+                    orderId=order_id,
+                )
+                self.log(f"[CHASE] Cancelled unfilled limit remainder for {symbol}")
+            except (
+                FailedRequestError,
+                InvalidRequestError,
+                KeyError,
+                TypeError,
+                ValueError,
+                IndexError,
+                AttributeError,
+            ) as exc:
+                self.log(f"[CHASE WARNING] Could not cancel {symbol} limit remainder: {exc}")
+
+    async def _cancel_order(self, session, symbol: str, order_id: str) -> None:
+        try:
+            await self._rest(
+                session.cancel_order,
+                category="linear",
+                symbol=symbol,
+                orderId=order_id,
+            )
+            self.log(f"[API SAFETY] Cancelled remaining limit order for {symbol}")
+        except (
+            FailedRequestError,
+            InvalidRequestError,
+            KeyError,
+            TypeError,
+            ValueError,
+            IndexError,
+            AttributeError,
+        ) as exc:
+            self.log(f"[API WARNING] Could not cancel limit order for {symbol}: {exc}")
 
     # ---------- Exit ----------
 

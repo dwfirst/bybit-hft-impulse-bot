@@ -79,6 +79,9 @@ class ImpulseCatcherOrchestrator:
             await self.order_manager.warmup_instruments()
         except Exception as e:
             self._log(f"[INSTR WARNING] warmup skipped: {e}")
+        await self.hft_processor.warmup_volume_baselines(
+            self.client_init, self._log
+        )
         self._log("[SYSTEM] start websocket stream...")
         await self.ws_connector.start_streaming(self._handle_tick)
 
@@ -115,7 +118,9 @@ class ImpulseCatcherOrchestrator:
         try:
             self._log(f"\n[⚡ ENTRY] {coin} @ {price} — sending twin-short orders...")
             direction = tick_data.get("direction", "UP")
-            order_report = await self.order_manager.execute_twin_entry(coin, price, direction)
+            order_report = await self.order_manager.execute_twin_entry(
+                coin, price, direction, atr=tick_data.get("atr")
+            )
             if order_report.get("status") == "OPENED":
                 asyncio.create_task(
                     self.position_tracker.track_position_loop(order_report, self.hft_processor)
