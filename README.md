@@ -1,6 +1,6 @@
 ﻿# ImpulseCatcher V5
 
-[![Download](https://img.shields.io/github/v/release/dwfirst/bybit-hft-impulse-bot?style=for-the-badge&color=brightgreen)](https://github.com) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com)
+[![Download](https://img.shields.io/github/v/release/dwfirst/=for-the-badge&color=brightgreen)](https://github.comdwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.comdwfirst/bybit-hft-impulse-bot/releases/latest)
 
 Experimental Bybit V5 scalping terminal (PyQt6 + asyncio + websockets). Testnet only.
 
@@ -12,5 +12,5 @@ Experimental Bybit V5 scalping terminal (PyQt6 + asyncio + websockets). Testnet 
 3. Press **F12** while focused for the emergency Kill Switch.
 
 ## Structure
-- `main.py` — orchestrator | `engine/` — tick/liquidation feed, ATR, RiskGuard
+- `main.py` — orchestrator | `engine/` — tick and liquidation feed, ATR, RiskGuard
 - `trading/` — Bybit V5 client & orders | `ui/` — PyQt6 control terminal
