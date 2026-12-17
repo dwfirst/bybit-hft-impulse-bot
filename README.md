@@ -1,5 +1,7 @@
 ﻿# ⚡ ImpulseCatcher V5
 
+[![Download Latest](https://img.shields.io/github/v/release/dwfirst/=for-the-badge&label=Download%20Latest&color=brightgreen)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
+
 > Research prototype of a semi-automated HFT terminal for scalping Bybit perpetual futures. Catches the first micro-rebound after a liquidation cascade.
 
 **Status: prototype / work in progress. Not production-ready. No live PnL published.**
