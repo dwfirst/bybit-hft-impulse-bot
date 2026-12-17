@@ -1,6 +1,6 @@
 # ⚡ ImpulseCatcher V5
 
-[![Release](https://img.shields.io/github/v/release/=for-the-badge&color=brightgreen)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
+[![Release](https://shields.io?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
 
 Experimental Bybit V5 perpetual futures scalping terminal built with Python, PyQt6, asyncio, and websockets. Designed to catch micro-rebounds right after liquidation cascades.
 
