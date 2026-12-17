@@ -1,18 +1,18 @@
-# ⚡ ImpulseCatcher V5
+# - ImpulseCatcher V5
 
 [![Release](https://img.shields.io/badge/Release-v5.1.0-brightgreen?style=for-the-badge)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
 
 Experimental Bybit V5 perpetual futures scalping terminal built with Python, PyQt6, asyncio, and websockets. Designed to catch micro-rebounds right after liquidation cascades.
 
-> **Disclaimer:** Research prototype only—not financial advice and not a money printer. Always run on **Bybit Testnet** first and use API keys with **Withdrawal disabled**.
+> **Disclaimer:** Research prototype only-not financial advice and not a money printer. Always run on **Bybit Testnet** first and use API keys with **Withdrawal disabled**.
 
 ![ImpulseCatcher UI](docs/screenshot.png)
 
 ## Concept & Core Logic
 
-Instead of predicting trends, the bot monitors tick-by-tick publicTrade and llLiquidation streams to spot climax exhaustion:
+Instead of predicting trends, the bot monitors tick-by-tick publicTrade and -allLiquidation streams to spot climax exhaustion:
 
-**Impulse ➔ Exhaustion ➔ Liquidation Cascade ➔ Micro-Rebound**
+**Impulse - Exhaustion - Liquidation Cascade - Micro-Rebound**
 
 - **Liquidation-Confirmed Entries:** Triggers only when price momentum aligns with a direction-matched liquidation cascade and exceeds the rolling 2h volume baseline.
 - **Twin-Order Execution:** Enters with a 40% Market scout order + a 60% bounded Chase Limit order, protected by a server-side 14-period 1m ATR Stop-Loss.
@@ -34,11 +34,11 @@ Instead of predicting trends, the bot monitors tick-by-tick publicTrade and llL
 
 ## Architecture
 
-- main.py — Async orchestrator bridging `asyncio` (qasync) and PyQt6.
-- engine/ — NTP time sync, WebSocket feeds, tick/liquidation processor, 1m ATR analyzer, and RiskGuard.
-- 	rading/ — Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
-- ui/ — PyQt6 control terminal with live parameter sliders and audio/console alerts.
+- main.py - Async orchestrator bridging `asyncio` (qasync) and PyQt6.
+- engine/ - NTP time sync, WebSocket feeds, tick/liquidation processor, 1m ATR analyzer, and RiskGuard.
+- -trading/ - Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
+- ui/ - PyQt6 control terminal with live parameter sliders and audio/console alerts.
 
 ## License
 
-MIT — see LICENSE. Built in collaboration with Gemini, Cursor, and DeepSeek; reviewed and tested by the author.
+MIT - see LICENSE. Built in collaboration with Gemini, Cursor, and DeepSeek; reviewed and tested by the author.
