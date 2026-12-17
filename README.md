@@ -34,7 +34,7 @@ Instead of predicting trends, the bot monitors tick-by-tick publicTrade and llL
 
 ## Architecture
 
-- main.py — Async orchestrator bridging syncio (qasync) and PyQt6.
+- main.py — Async orchestrator bridging `asyncio` (qasync) and PyQt6.
 - engine/ — NTP time sync, WebSocket feeds, tick/liquidation processor, 1m ATR analyzer, and RiskGuard.
 - 	rading/ — Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
 - ui/ — PyQt6 control terminal with live parameter sliders and audio/console alerts.
