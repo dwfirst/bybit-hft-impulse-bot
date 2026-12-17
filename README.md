@@ -1,16 +1,44 @@
-﻿# ImpulseCatcher V5
+# ⚡ ImpulseCatcher V5
 
-[![Download](https://img.shields.io/github/v/release/dwfirst/=for-the-badge&color=brightgreen)](https://github.comdwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.comdwfirst/bybit-hft-impulse-bot/releases/latest)
+[![Release](https://img.shields.io/github/v/release/=for-the-badge&color=brightgreen)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
 
-Experimental Bybit V5 scalping terminal (PyQt6 + asyncio + websockets). Testnet only.
+Experimental Bybit V5 perpetual futures scalping terminal built with Python, PyQt6, asyncio, and websockets. Designed to catch micro-rebounds right after liquidation cascades.
 
-![UI](docs/screenshot.png)
+> **Disclaimer:** Research prototype only—not financial advice and not a money printer. Always run on **Bybit Testnet** first and use API keys with **Withdrawal disabled**.
+
+![ImpulseCatcher UI](docs/screenshot.png)
+
+## Concept & Core Logic
+
+Instead of predicting trends, the bot monitors tick-by-tick publicTrade and llLiquidation streams to spot climax exhaustion:
+
+**Impulse ➔ Exhaustion ➔ Liquidation Cascade ➔ Micro-Rebound**
+
+- **Liquidation-Confirmed Entries:** Triggers only when price momentum aligns with a direction-matched liquidation cascade and exceeds the rolling 2h volume baseline.
+- **Twin-Order Execution:** Enters with a 40% Market scout order + a 60% bounded Chase Limit order, protected by a server-side 14-period 1m ATR Stop-Loss.
+- **ATR-Normalized Trailing & Anti-FOMO:** Scales trailing rollback distance to current 1m ATR, blocks overextended moves after consecutive 1m candles, and respects funding-rate blackout windows.
+- **Persistent RiskGuard & Kill Switch:** Enforces daily max loss and consecutive loss limits across restarts, with an instant **F12** emergency Kill Switch.
 
 ## Quick Start
-1. Copy `config.example.json` to `config.json` and set Testnet API keys.
-2. Run `run_terminal.bat` (Windows) or `python main.py` (macOS/Linux).
-3. Press **F12** while focused for the emergency Kill Switch.
 
-## Structure
-- `main.py` — orchestrator | `engine/` — tick and liquidation feed, ATR, RiskGuard
-- `trading/` — Bybit V5 client & orders | `ui/` — PyQt6 control terminal
+1. **Install (Python 3.11+):**
+   ```powershell
+   git clone https://github.com/dwfirst/bybit-hft-impulse-bot.git
+   cd bybit-hft-impulse-bot
+   python -m venv .venv
+   .venv\Scripts\activate
+   pip install -r requirements.txt
+   ```
+2. **Configure:** Copy config.example.json to config.json (never commit it) and set your Bybit Testnet API keys, deposit_usdt, and monitored_coins.
+3. **Run:** Double-click un_terminal.bat on Windows (or run python main.py on macOS/Linux). Press **F12** while the window is focused to cancel all orders and close positions.
+
+## Architecture
+
+- main.py — Async orchestrator bridging syncio (qasync) and PyQt6.
+- engine/ — NTP time sync, WebSocket feeds, tick/liquidation processor, 1m ATR analyzer, and RiskGuard.
+- 	rading/ — Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
+- ui/ — PyQt6 control terminal with live parameter sliders and audio/console alerts.
+
+## License
+
+MIT — see LICENSE. Built in collaboration with Gemini, Cursor, and DeepSeek; reviewed and tested by the author.
