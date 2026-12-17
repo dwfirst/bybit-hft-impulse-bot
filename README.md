@@ -1,4 +1,4 @@
-# - ImpulseCatcher V5
+# ImpulseCatcher V5
 
 [![Release](https://img.shields.io/badge/Release-v5.1.0-brightgreen?style=for-the-badge)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest) [![Downloads](https://img.shields.io/github/downloads/dwfirst/bybit-hft-impulse-bot/total?style=for-the-badge&color=blue)](https://github.com/dwfirst/bybit-hft-impulse-bot/releases/latest)
 
@@ -10,7 +10,7 @@ Experimental Bybit V5 perpetual futures scalping terminal built with Python, PyQ
 
 ## Concept & Core Logic
 
-Instead of predicting trends, the bot monitors tick-by-tick publicTrade and -allLiquidation streams to spot climax exhaustion:
+Instead of predicting trends, the bot monitors tick-by-tick publicTrade and `allLiquidation` streams to spot climax exhaustion:
 
 **Impulse - Exhaustion - Liquidation Cascade - Micro-Rebound**
 
@@ -36,7 +36,7 @@ Instead of predicting trends, the bot monitors tick-by-tick publicTrade and -all
 
 - main.py - Async orchestrator bridging `asyncio` (qasync) and PyQt6.
 - engine/ - NTP time sync, WebSocket feeds, tick/liquidation processor, 1m ATR analyzer, and RiskGuard.
-- -trading/ - Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
+- `trading/` - Rate-limited Bybit V5 REST client, twin-order manager, and trailing position tracker.
 - ui/ - PyQt6 control terminal with live parameter sliders and audio/console alerts.
 
 ## License
